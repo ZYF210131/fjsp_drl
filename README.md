@@ -17,16 +17,15 @@ Implementation of the IEEE TII paper [Flexible Job Shop Scheduling via Graph Neu
 
 ## Improvements (this fork)
 
-### Local Search Post-Processing (`local_search.py`)
+### DRL-S + Local Search Post-Processing
 
-对 DRL 产出的调度方案进行局部优化，无需额外训练：
+在 DRL-S（采样策略）基础上，对最优的 top-K 个调度方案应用局部搜索，结合**探索（sampling）+ 利用（local search）**。
 
-| 算子 | 描述 |
+| 阶段 | 描述 |
 |------|------|
-| **Machine Reassignment** | 将关键路径上的工序换到可选机器上，搜索最优插入位置 |
-| **Adjacent Swap** | 交换同一机器上相邻的不同工件工序 |
-
-算法流程：`DRL-G 产生调度 → 提取机器分配 → 关键路径工序换机器 → 重算 makespan → 接受改进`
+| **DRL-S 采样** | 随机采样 50 次，每次根据策略网络概率分布选择动作 |
+| **局部搜索** | 对最优 5 个调度方案，进行关键路径机器重分配 |
+| **选择最优** | 取所有采样+局部搜索后的最佳 makespan |
 
 ### 性能对比 (10×5 算例集, 100 实例)
 
@@ -34,24 +33,25 @@ Implementation of the IEEE TII paper [Flexible Job Shop Scheduling via Graph Neu
 |------|-------------|------------|
 | 论文 DRL-G (原文) | 111.67 | — |
 | 复现 DRL-G | 112.06 | +0.39 |
-| 复现 DRL-S (50 次采样) | 106.33 | **−5.34** |
-| **复现 DRL-G + 局部搜索** | **102.05** | **−9.62** |
+| 复现 DRL-S (50 次采样) | 106.33 | −5.34 |
+| 复现 DRL-G + 局部搜索 | 102.05 | −9.62 |
+| **复现 DRL-S + 局部搜索** | **94.01** | **−17.66** |
 
-局部搜索带来 **+10.01 提升 (8.9%)**，比论文基线降低 9.62 (8.6%)。
-平均每实例 ~3 秒，提升主要来自换机器（平均 3.9 次/实例）。
+DRL-S + 局部搜索在 DRL-S 基础上再提升 **+12.27 (11.5%)**，总计比论文基线降低 **17.66 (15.8%)**。
 
 ### 新增文件
 
 ```
-local_search.py    # 局部搜索模块
-test_ls.py         # DRL-G + 局部搜索测试脚本
+local_search.py      # 局部搜索模块（机器重分配 + 交换）
+test_drls_ls.py      # DRL-S + 局部搜索测试脚本
 ```
 
 ### 使用
 
 ```bash
-# 放置预训练模型到 save/ 目录，然后：
-python test_ls.py
+# 1. 放置预训练模型到 save/ 目录
+# 2. 运行 DRL-S + 局部搜索测试
+python test_drls_ls.py
 ```
 
 ---
@@ -86,7 +86,7 @@ Note that pynvml is used in ```test.py``` to avoid excessive memory usage of GPU
 * ```train.py``` for training
 * ```validate.py``` is used for validation without manual calls
 * ```local_search.py``` for local search post-processing **(new)**
-* ```test_ls.py``` for testing DRL-G + local search **(new)**
+* ```test_drls_ls.py``` for testing DRL-S + local search **(new)**
 
 ## Reproduce result in paper
 
