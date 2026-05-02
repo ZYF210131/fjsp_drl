@@ -197,7 +197,7 @@ class HGNNScheduler(nn.Module):
         return ((raw_opes - mean_opes) / (std_opes + 1e-5), (raw_mas - mean_mas) / (std_mas + 1e-5),
                 proc_time_norm)
 
-    def get_action_prob(self, state, memories, flag_sample=False, flag_train=False):
+    def get_action_prob(self, state, memories, flag_sample=False, flag_train=False, temperature=1.0):
         '''
         Get the probability of selecting each action in decision-making
         '''
@@ -272,7 +272,7 @@ class HGNNScheduler(nn.Module):
         # Get priority index and probability of actions with masking the ineligible actions
         scores = self.actor(h_actions).flatten(1)
         scores[~mask] = float('-inf')
-        action_probs = F.softmax(scores, dim=1)
+        action_probs = F.softmax(scores / temperature, dim=1)
 
         # Store data in memory during training
         if flag_train == True:
@@ -289,9 +289,10 @@ class HGNNScheduler(nn.Module):
 
         return action_probs, ope_step_batch, h_pooled
 
-    def act(self, state, memories, dones, flag_sample=True, flag_train=True):
+    def act(self, state, memories, dones, flag_sample=True, flag_train=True, temperature=1.0):
         # Get probability of actions and the id of the current operation (be waiting to be processed) of each job
-        action_probs, ope_step_batch, _ = self.get_action_prob(state, memories, flag_sample, flag_train=flag_train)
+        action_probs, ope_step_batch, _ = self.get_action_prob(state, memories, flag_sample, flag_train=flag_train,
+                                                              temperature=temperature)
 
         # DRL-S, sampling actions following \pi
         if flag_sample:
